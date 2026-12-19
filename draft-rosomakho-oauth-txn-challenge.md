@@ -274,7 +274,7 @@ trusted to modify the challenge or to describe the challenged transaction.
 
 ## Challenge Capability Signal
 
-A client indicates that it supports the transaction authorization challenge mechanism by sending the
+A requester indicates that it supports the transaction authorization challenge mechanism by sending the
 `Accept-Txn-Challenge` header field with a true value in requests to a protected resource.
 
 The `Accept-Txn-Challenge` header field is an Item Structured Field; see {{Section 3.3 of !STRUCTURED-FIELDS=RFC9651}}.
@@ -289,17 +289,17 @@ The following example indicates support for transaction authorization challenges
 ~~~
 Accept-Txn-Challenge: ?1
 ~~~
-{: #fig-challenge-capability title="Client indicating support for transaction authorization"}
+{: #fig-challenge-capability title="Requester indicating support for transaction authorization"}
 
 An `Accept-Txn-Challenge` header field with a false value has the same semantics as when the header field is not present.
 
-A client MUST NOT include the `Accept-Txn-Challenge` header field unless it can validate a transaction authorization
-challenge and present it to an authorization server. A party that relays challenges to a client
-({{challenge-relay}}) MUST NOT include it unless it can relay the challenge to a client that can do so.
+A requester MUST NOT include the `Accept-Txn-Challenge` header field unless it can validate a transaction
+authorization challenge and present it to an authorization server, or can relay the challenge to a client that can
+do so ({{challenge-relay}}).
 
 A protected resource MUST NOT return a transaction authorization challenge, or a response requesting establishment
 of a binding key as defined in {{establishing-binding-key}}, unless the request includes an `Accept-Txn-Challenge`
-header field with a true value, or the protected resource has out-of-band knowledge that the client supports this
+header field with a true value, or the protected resource has out-of-band knowledge that the requester supports this
 specification.
 
 ## Challenge Response
