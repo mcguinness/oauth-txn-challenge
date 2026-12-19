@@ -625,8 +625,7 @@ challenge unless it is itself acting as a protected resource for a distinct oper
 transaction authorization challenge for that operation.
 
 The client returns the access token to the requester. The access token MAY be relayed through one or more
-intermediate parties. Each party that relays the access token MUST relay it without modification and MUST NOT use it
-for a different transaction, different protected resource, or different requester context.
+intermediate parties. Each intermediate party MUST relay the access token without modification and MUST NOT use it.
 
 ## Client Processing
 
