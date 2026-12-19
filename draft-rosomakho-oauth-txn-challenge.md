@@ -97,8 +97,8 @@ behalf the request is made, a different resource owner, or an organizational aut
 an administrator, manager, data owner, or policy decision point.
 
 This document defines a transaction authorization challenge. A protected resource uses this
-challenge to request additional authorization for a specific operation. The challenge is
-relayed to a client, which presents it to an authorization server. The authorization server
+challenge to request additional authorization for a specific operation. The client presents
+the challenge to an authorization server. The authorization server
 validates the challenge, obtains any required approval, and issues an OAuth 2.0 access token
 whose granted authorization details, expressed using Rich Authorization Requests
 ({{!OAUTH-RAR=RFC9396}}), describe the approved operation and bind the access token to the
@@ -127,6 +127,9 @@ visible to the protected resource and do not necessarily produce authorization e
 protected resource can validate. A transaction authorization challenge allows the protected resource
 to require explicit authorization for the concrete operation and to receive an access token
 representing that authorization.
+
+In this document, such software can act as an OAuth client. The mechanism does not depend on whether
+a client is an agent.
 
 ## Authorization by a Different Resource Owner
 
@@ -167,10 +170,6 @@ Approving Party:
 : The human user, resource owner, organizational authority, or policy authority whose approval is required
   before the challenged transaction can proceed.
 
-Agent:
-: A software component, automated workflow, delegated service, or other intermediary that attempts an operation
-  at a protected resource and relays a transaction authorization challenge to a client.
-
 Transaction Authorization Challenge:
 : A challenge returned by a protected resource to indicate that a specific requested operation requires
   transaction-specific authorization before it can proceed.
@@ -188,22 +187,17 @@ Human-out-of-the-Loop (HOOTL):
 
 # Architecture
 
-A transaction authorization challenge involves a protected resource, an agent, a client, an authorization
-server, and an approving party.
+A transaction authorization challenge involves a protected resource, a client, an authorization server, and an
+approving party.
 
 The protected resource receives a request and determines whether the authorization currently presented
 with the request is sufficient. If the protected resource determines that the requested operation requires
 transaction-specific authorization, it returns a transaction authorization challenge.
 
-The agent is the component that attempted the operation at the protected resource. The agent relays
-the transaction authorization challenge to the client and later presents the resulting access token
-to the protected resource. The agent is not trusted to modify the contents of the challenge or the resulting
-access token.
-
-The client receives the transaction authorization challenge from the agent and presents it to the authorization
-server. The client is responsible for mediating the interaction between the agent-facing environment and the
-authorization server. The client does not need to interpret all application-specific details of the challenged
-transaction, but it MUST preserve the integrity of the challenge when presenting it to the authorization server.
+The client sends the request to the protected resource, presents the resulting transaction authorization challenge
+to the authorization server, and presents the access token that it obtains to the protected resource. The client
+does not need to interpret all application-specific details of the challenged transaction, but it MUST preserve the
+integrity of the challenge when presenting it to the authorization server.
 
 The authorization server validates the transaction authorization challenge, determines the approving party,
 obtains any required approval, and issues an access token whose granted authorization details describe the
@@ -212,15 +206,15 @@ information, organizational policy, or other authorization context to determine 
 can be approved.
 
 The approving party is the human user, resource owner, organizational authority, or policy authority whose
-approval is required. The approving party can be the same subject on whose behalf the agent is acting, but
+approval is required. The approving party can be the same subject on whose behalf the client is acting, but
 this is not required.
 
 The following figure shows the basic protocol flow:
 
 ~~~aasvg
-+----------+        +-------+        +--------------------+
-|  Client  |<------>| Agent |<------>| Protected Resource |
-+----------+        +-------+        +--------------------+
++----------+                 +--------------------+
+|  Client  |<--------------->| Protected Resource |
++----------+                 +--------------------+
      |
      | transaction authorization challenge
      v
@@ -238,13 +232,11 @@ The following figure shows the basic protocol flow:
 
 The flow is as follows:
 
-1. The agent sends a request to the protected resource using its existing authorization context.
+1. The client sends a request to the protected resource using its existing authorization context.
 
 1. The protected resource determines that the request requires transaction-specific authorization.
 
-1. The protected resource returns a transaction authorization challenge to the agent.
-
-1. The agent relays the transaction authorization challenge to the client.
+1. The protected resource returns a transaction authorization challenge to the client.
 
 1. The client presents the transaction authorization challenge to the authorization server.
 
@@ -253,12 +245,14 @@ The flow is as follows:
 1. The authorization server issues an access token to the client. The access token's granted authorization
    details describe the approved operation, and the access token is bound to the challenged transaction.
 
-1. The client provides the access token to the agent.
-
-1. The agent retries or continues the request and presents the access token to the protected resource.
+1. The client retries or continues the request and presents the access token to the protected resource.
 
 1. The protected resource validates the access token, including its authorization details, and processes the
    request if the token authorizes the challenged operation.
+
+The party that sends the request is not always a client of the authorization server that the challenge identifies.
+Such a party relays the challenge to a client that is, and presents the access token that the client returns to it
+({{challenge-relay}}).
 
 # Transaction Authorization Challenge
 
@@ -269,12 +263,12 @@ audience of the resulting access token, and contains freshness and integrity pro
 to which the resulting access token is bound ({{access-token-key-binding}}).
 
 The challenge is consumed by the authorization server and can also be validated by the client before the client
-presents it to the authorization server. The agent relays the challenge, but it is not trusted to modify the challenge
-or to describe the challenged transaction.
+presents it to the authorization server. A party that relays the challenge to the client ({{challenge-relay}}) is not
+trusted to modify the challenge or to describe the challenged transaction.
 
 ## Challenge Capability Signal
 
-An agent indicates that it supports the transaction authorization challenge mechanism by sending the
+A client indicates that it supports the transaction authorization challenge mechanism by sending the
 `Accept-Txn-Challenge` header field with a true value in requests to a protected resource.
 
 The `Accept-Txn-Challenge` header field is an Item Structured Field; see {{Section 3.3 of !STRUCTURED-FIELDS=RFC9651}}.
@@ -289,13 +283,13 @@ The following example indicates support for transaction authorization challenges
 ~~~
 Accept-Txn-Challenge: ?1
 ~~~
-{: #fig-challenge-capability title="Agent indicating support for transaction authorization"}
+{: #fig-challenge-capability title="Client indicating support for transaction authorization"}
 
 An `Accept-Txn-Challenge` header field with a false value has the same semantics as when the header field is not present.
 
-An agent MUST NOT include the `Accept-Txn-Challenge` header field unless it has a client interaction path capable
-of relaying the challenge to a client that can validate the challenge and present it to an authorization
-server.
+A client MUST NOT include the `Accept-Txn-Challenge` header field unless it can validate a transaction authorization
+challenge and present it to an authorization server. A party that relays challenges to a client
+({{challenge-relay}}) MUST NOT include it unless it can relay the challenge to a client that can do so.
 
 A protected resource MUST NOT return a transaction authorization challenge, or a response requesting establishment
 of a binding key as defined in {{establishing-binding-key}}, unless the request includes an `Accept-Txn-Challenge`
@@ -392,9 +386,10 @@ A transaction authorization challenge MAY contain the following claims:
 : Confirmation claim {{!POP-KEY=RFC7800}} identifying the key to which the authorization server binds the issued
   access token ({{access-token-key-binding}}). Unlike `cnf` in a sender-constrained access token
   ({{Section 6 of DPOP}}, {{Section 3.1 of MTLS}}), the party presenting the challenge need not hold the key; it is
-  held by the party that sent the request that triggered the challenge, which can be the client itself. The claim
-  contains exactly one confirmation method. As {{Section 3.1 of POP-KEY}} permits, an authorization server that does
-  not support that method rejects the challenge instead of ignoring the member.
+  held by the party that sent the request that triggered the challenge, which is the client unless the challenge was
+  relayed to it ({{challenge-relay}}). The claim contains exactly one confirmation method. As {{Section 3.1 of POP-KEY}}
+  permits, an authorization server that does not support that method rejects the challenge instead of ignoring the
+  member.
 
 `reason_uri`:
 : URI identifying additional information about the transaction authorization request. The URI MUST be controlled by
@@ -485,7 +480,8 @@ bound to a key by including in the challenge a `cnf` claim that identifies that
 key (the binding key). The binding key is a key that the sender of the triggering
 request demonstrated possession of when sending that request. The triggering
 request is the request to the protected resource that caused the challenge to be
-issued; it can be sent by an agent or by a client. The authorization server binds
+issued; it is sent by the client or by a party that relays the challenge to the client
+({{challenge-relay}}). The authorization server binds
 the issued access token to the binding key ({{authorization-server-processing}}).
 The binding key comes from a sender-constrained access token in the triggering request
 ({{existing-token-binding}}) or, otherwise, from a DPoP proof or client certificate sent with that request
@@ -586,26 +582,33 @@ Content-Type: application/json
 The DPoP proof is formed as specified in {{Section 4.2 of DPOP}}, with `ath` computed over the bearer access token.
 The JWK SHA-256 thumbprint of its key is the `jkt` value in the `cnf` claim of the resulting challenge.
 
-## Agent Relay
+## Challenge Relay {#challenge-relay}
 
-After receiving a transaction authorization challenge from a protected resource, the agent relays the challenge
-to the client using a deployment-specific client-agent protocol.
+The party that sends the triggering request ({{access-token-key-binding}}) is not always a client of the
+authorization server identified by the `aud` claim of the challenge. For example, a delegated service can hold an
+access token obtained by the client that it works for, without being a client of that authorization server
+itself. Such a party relays the challenge to that client using a deployment-specific protocol. The client presents
+the challenge to the authorization server and returns the issued access token, which the party presents to the
+protected resource. The requirements that {{token-presentation}} places on the client apply to that party.
 
-The agent MUST relay the transaction authorization challenge without modifying it and MUST NOT replace it with
-an agent-generated description of the requested operation. The client MUST treat any agent-supplied
-description as advisory. Any authorization decision, user display, or disclosure decision MUST be based on
-the validated challenge or on protected resource state identified by the validated challenge.
+Each party that relays the transaction authorization challenge MUST relay it without modifying it and MUST NOT
+replace it with a description of the requested operation that it generates. The client MUST treat any description
+supplied by such a party as advisory. Any authorization decision, user display, or disclosure decision MUST be based
+on the validated challenge or on protected resource state identified by the validated challenge.
 
-A client-agent protocol that carries transaction authorization challenges SHOULD distinguish a transaction
-authorization challenge from ordinary agent messages or natural-language content. For example, such a protocol
-can carry the challenge using a field named `transaction_challenge` whose value is the JWS Compact Serialization
-of the transaction authorization challenge.
+A protocol that carries transaction authorization challenges to the client SHOULD distinguish a transaction
+authorization challenge from other messages or natural-language content. For example, such a protocol can carry the
+challenge using a field named `transaction_challenge` whose value is the JWS Compact Serialization of the transaction
+authorization challenge.
 
-In deployments where one agent delegates work to another agent, a transaction authorization challenge MAY be
-relayed through one or more intermediate agents before reaching the client. Each agent that relays
-the challenge MUST relay it without modification. An intermediate agent MUST NOT replace the challenge with
-a new challenge unless it is itself acting as a protected resource for a distinct operation and generates a
-new signed transaction authorization challenge for that operation.
+A transaction authorization challenge MAY be relayed through more than one party before reaching the client, for
+example when one party delegates work to another. A party that relays the challenge MUST NOT replace it with a new
+challenge unless it is itself acting as a protected resource for a distinct operation and generates a new signed
+transaction authorization challenge for that operation.
+
+The client returns the access token through the same parties. Each party that relays the access token MUST relay it
+without modification and MUST NOT use it for a different transaction, different protected resource, or different
+requester context.
 
 ## Client Processing
 
@@ -618,7 +621,7 @@ This allows the user to decide whether to continue and whether to disclose the c
 
 When displaying challenge information, the client MUST use information obtained from the validated challenge or from
 protected resource state identified by the validated challenge. The client MUST NOT rely on an unprotected description
-supplied by the agent.
+supplied by a party that relayed the challenge.
 
 If the user declines to continue, or if the client cannot validate the challenge, the client MUST NOT present the challenge
 to the authorization server.
@@ -667,8 +670,8 @@ or another policy authority.
 
 The authorization server MUST obtain any required approval before issuing an access token. The authorization server
 SHOULD present the approving party with sufficient information to understand the operation being authorized. The
-authorization server MUST NOT rely on an unprotected description supplied by the agent as the basis for the
-authorization decision.
+authorization server MUST NOT rely on an unprotected description supplied by the client or by a party that relayed
+the challenge as the basis for the authorization decision.
 
 If the authorization server accepts the challenge for processing, the client obtains the result using the transaction
 authorization flow described in {{transaction-authorization-flow}}. If the authorization server rejects the challenge,
@@ -742,7 +745,7 @@ The following figure shows the transaction authorization flow when the request i
 ## Transaction Authorization Grant
 
 This document defines the grant type `urn:ietf:params:oauth:grant-type:txn-authz-challenge`. The client presents a
-validated challenge (relayed to it by the agent) by making a token request to the token endpoint with the
+validated challenge by making a token request to the token endpoint with the
 following parameters in the `application/x-www-form-urlencoded` request body:
 
 `grant_type`:
@@ -914,9 +917,9 @@ The access token MUST have a limited lifetime. The authorization server SHOULD i
 authorization for a specific operation. When the challenge contains a `cnf` claim, the access token is sender-constrained to
 the key identified by `cnf`, using DPoP {{!DPOP=RFC9449}} or mutual-TLS {{!MTLS=RFC8705}}
 ({{authorization-server-processing}}). Otherwise, the authorization server MAY sender-constrain the access token to
-a key that the client proves; only the client can then present it. A client that relays the access token to an
-agent also relays its `token_type`. The client need not possess the binding key or generate DPoP proofs; the agent
-presents the access token using the indicated token type.
+a key that the client proves; only the client can then present it. A client that returns the access token to a
+party that relayed the challenge ({{challenge-relay}}) also returns its `token_type`. The client need not possess the
+binding key or generate DPoP proofs; that party presents the access token using the indicated token type.
 
 # Access Token {#access-token}
 
@@ -940,17 +943,17 @@ This access token is scoped to the challenged operation. Clients and protected r
 access token issued in response to a transaction authorization challenge confers authorization beyond the operation described by its
 granted authorization details.
 
-## Token Presentation
+## Token Presentation {#token-presentation}
 
-The client provides the access token to the agent. The agent presents the access token to the protected resource together with the
-request for the challenged operation.
+The client presents the access token to the protected resource together with the request for the challenged
+operation. If the challenge was relayed to the client, the party that sent the triggering request presents the access
+token instead ({{challenge-relay}}).
 
-In deployments where one agent delegates work to another agent, the access token MAY be relayed through one or more intermediate agents
-before being presented to the protected resource. Each agent that relays the access token MUST relay it without modification. An agent
-MUST NOT use the access token for a different transaction, different protected resource, or different requester context.
+The client MUST NOT use the access token for a different transaction, different protected resource, or different
+requester context.
 
 When the challenge contains a `cnf` claim, only the holder of the key identified by `cnf` can present the access
-token; an agent acting for another agent can obtain its own challenge.
+token; another party, such as one acting for the key holder, can obtain its own challenge.
 
 When HTTP is used, the access token MUST be presented to the protected resource as defined by {{OAUTH-FRAMEWORK}}. Bearer access
 tokens are presented using the `Authorization` request header field as specified in {{!BEARER=RFC6750}}. Sender-constrained access
@@ -974,8 +977,8 @@ Content-Type: application/json
 ~~~
 {: #fig-access-token-presentation title="Presenting the access token to a protected resource"}
 
-The agent MUST NOT modify the access token. If the agent cannot present the access token to the protected resource, the challenged
-operation cannot be completed using this mechanism.
+The party presenting the access token MUST NOT modify it. If that party cannot present the access token to the
+protected resource, the challenged operation cannot be completed using this mechanism.
 
 ## Protected Resource Validation {#protected-resource-validation}
 
@@ -1044,7 +1047,7 @@ resources can require key binding ({{access-token-key-binding}}). Protected reso
 as single-use for non-idempotent or high-impact operations, and maintain sufficient state to detect replay where
 single-use semantics are required.
 
-A binding key protects the access token issued for a challenge. The `cnf` claim is part of the signed challenge, so a party that relays the challenge cannot remove or replace the binding key. A party that does not hold the binding key, such as an intermediate agent, cannot present the access token. If that party submits the challenge itself, the resulting access token is bound to the same key, so it cannot present that token either. The authorization server accepts a challenge only once, so such a party can at most prevent the transaction from completing.
+A binding key protects the access token issued for a challenge. The `cnf` claim is part of the signed challenge, so a party that relays the challenge cannot remove or replace the binding key. A party that does not hold the binding key, such as an intermediate party that relays the challenge, cannot present the access token. If that party submits the challenge itself, the resulting access token is bound to the same key, so it cannot present that token either. The authorization server accepts a challenge only once, so such a party can at most prevent the transaction from completing.
 
 The strength of this protection depends on where the binding key comes from. If it is the key of a sender-constrained access token, a party that captured that token cannot substitute its own key. If it comes from a DPoP proof or a client certificate, it only shows that the sender of the triggering request holds the key. A party that obtained a bearer access token can then obtain a challenge with its own key as the binding key. Any requester context derived from that access token, such as an `act` claim ({{Section 4.1 of OAUTH-TOKEN-EXCHANGE}}), still identifies the original requester to the approving party. For this reason, {{establishing-binding-key}} restricts this source of binding keys when the challenge would contain such requester context.
 
@@ -1056,15 +1059,15 @@ authorization details that describe a specific operation, protected resources MU
 details against the operation being requested. Accepting such an access token without evaluating its
 authorization details would allow a token issued for one operation to authorize a different operation.
 
-The agent is not trusted to modify or summarize the challenge. Clients and authorization servers MUST NOT rely on an
-unprotected description supplied by the agent as the basis for user display, policy evaluation, or authorization
-decisions. Information presented to the user or approving party SHOULD be derived from the validated challenge, from
-protected resource state identified by the challenge, or from information otherwise authenticated and bound to the
-challenge.
+A party that relays the challenge is not trusted to modify or summarize it. Clients and authorization servers MUST NOT
+rely on an unprotected description of the operation, such as one supplied by such a party, as the basis for user
+display, policy evaluation, or authorization decisions. Information presented to the user or approving party SHOULD
+be derived from the validated challenge, from protected resource state identified by the challenge, or from
+information otherwise authenticated and bound to the challenge.
 
 When requester context is relevant to the authorization decision, the protected resource SHOULD include that context
 in the challenge, for example using the `act` claim. The authorization server MUST consider requester context when it
-is present. This helps prevent an approval obtained for one agent, client, user, or delegation context from being used
+is present. This helps prevent an approval obtained for one client, user, or delegation context from being used
 to authorize a transaction initiated by another requester.
 
 The client can inspect the challenge before presenting it to the authorization server. This is important because the
