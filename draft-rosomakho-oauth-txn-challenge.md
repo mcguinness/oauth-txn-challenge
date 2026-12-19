@@ -160,7 +160,8 @@ required authorization has been obtained.
 {::boilerplate bcp14-tagged}
 
 This document uses the terms "client", "authorization server", "access token", "refresh token", and "protected
-resource" as defined by {{OAUTH-FRAMEWORK}}.
+resource" as defined by {{OAUTH-FRAMEWORK}}. Unless stated otherwise, "client" refers to the client that presents a
+transaction authorization challenge to the authorization server identified by its `aud` claim.
 
 This document uses the term "authorization details" as defined by {{OAUTH-RAR}}.
 
@@ -169,6 +170,11 @@ This document defines the following additional terms:
 Approving Party:
 : The human user, resource owner, organizational authority, or policy authority whose approval is required
   before the challenged transaction can proceed.
+
+Requester:
+: The party that sends the request to the protected resource that causes a transaction authorization challenge to
+  be issued (the triggering request), and that presents the access token issued in response. The requester is the
+  client unless it relays the challenge to a client ({{challenge-relay}}).
 
 Transaction Authorization Challenge:
 : A challenge returned by a protected resource to indicate that a specific requested operation requires
@@ -250,9 +256,9 @@ The flow is as follows:
 1. The protected resource validates the access token, including its authorization details, and processes the
    request if the token authorizes the challenged operation.
 
-The party that sends the request is not always a client of the authorization server that the challenge identifies.
-Such a party relays the challenge to a client that is, and presents the access token that the client returns to it
-({{challenge-relay}}).
+The party that sends the request, the requester, is usually the client. A requester that is not a client of the
+authorization server that the challenge identifies relays the challenge to a client that is, and presents the access
+token that the client returns to it ({{challenge-relay}}).
 
 # Transaction Authorization Challenge
 
@@ -386,10 +392,9 @@ A transaction authorization challenge MAY contain the following claims:
 : Confirmation claim {{!POP-KEY=RFC7800}} identifying the key to which the authorization server binds the issued
   access token ({{access-token-key-binding}}). Unlike `cnf` in a sender-constrained access token
   ({{Section 6 of DPOP}}, {{Section 3.1 of MTLS}}), the party presenting the challenge need not hold the key; it is
-  held by the party that sent the request that triggered the challenge, which is the client unless the challenge was
-  relayed to it ({{challenge-relay}}). The claim contains exactly one confirmation method. As {{Section 3.1 of POP-KEY}}
-  permits, an authorization server that does not support that method rejects the challenge instead of ignoring the
-  member.
+  held by the requester, which is the client unless the challenge was relayed to it ({{challenge-relay}}). The claim
+  contains exactly one confirmation method. As {{Section 3.1 of POP-KEY}} permits, an authorization server that does
+  not support that method rejects the challenge instead of ignoring the member.
 
 `reason_uri`:
 : URI identifying additional information about the transaction authorization request. The URI MUST be controlled by
@@ -477,11 +482,8 @@ If the challenge cannot be validated, the client or authorization server MUST NO
 
 A protected resource can request that the access token issued for a challenge be
 bound to a key by including in the challenge a `cnf` claim that identifies that
-key (the binding key). The binding key is a key that the sender of the triggering
-request demonstrated possession of when sending that request. The triggering
-request is the request to the protected resource that caused the challenge to be
-issued; it is sent by the client or by a party that relays the challenge to the client
-({{challenge-relay}}). The authorization server binds
+key (the binding key). The binding key is a key that the requester demonstrated
+possession of when sending the triggering request. The authorization server binds
 the issued access token to the binding key ({{authorization-server-processing}}).
 The binding key comes from a sender-constrained access token in the triggering request
 ({{existing-token-binding}}) or, otherwise, from a DPoP proof or client certificate sent with that request
@@ -584,12 +586,12 @@ The JWK SHA-256 thumbprint of its key is the `jkt` value in the `cnf` claim of t
 
 ## Challenge Relay {#challenge-relay}
 
-The party that sends the triggering request ({{access-token-key-binding}}) is not always a client of the
-authorization server identified by the `aud` claim of the challenge. For example, a delegated service can hold an
-access token obtained by the client that it works for, without being a client of that authorization server
-itself. Such a party relays the challenge to that client using a deployment-specific protocol. The client presents
-the challenge to the authorization server and returns the issued access token, which the party presents to the
-protected resource. The requirements that {{token-presentation}} places on the client apply to that party.
+The requester is not always a client of the authorization server identified by the `aud` claim of the challenge. For
+example, a delegated service can hold an access token obtained by the client that it works for, without being a
+client of that authorization server itself. Such a requester relays the challenge to that client using a
+deployment-specific protocol. The client presents the challenge to the authorization server and returns the issued
+access token, which the requester presents to the protected resource. The requirements that {{token-presentation}}
+places on the client apply to the requester.
 
 Whether a party relays the challenge depends on its relationship with the authorization server, not on the kind of
 software it is. A party that obtained its access token from that authorization server, for example by token exchange
@@ -612,9 +614,9 @@ example when one party delegates work to another. A party that relays the challe
 challenge unless it is itself acting as a protected resource for a distinct operation and generates a new signed
 transaction authorization challenge for that operation.
 
-The client returns the access token to the party that sent the triggering request. The access token MAY be relayed
-through one or more intermediate parties. Each party that relays the access token MUST relay it without modification
-and MUST NOT use it for a different transaction, different protected resource, or different requester context.
+The client returns the access token to the requester. The access token MAY be relayed through one or more
+intermediate parties. Each party that relays the access token MUST relay it without modification and MUST NOT use it
+for a different transaction, different protected resource, or different requester context.
 
 ## Client Processing
 
@@ -823,7 +825,7 @@ polling request to the client's DPoP key; if it does not, the format and binding
 described in {{successful-access-token-response}}. The `txn` value correlates the challenge, the issued token, and
 any re-evaluation.
 
-If the `cnf` claim contains `jkt` and the client sent the triggering request, the client holds that key. If it
+If the `cnf` claim contains `jkt` and the client is the requester, the client holds that key. If it
 presents a DPoP proof with that key on the transaction authorization grant request, the `deferral_code` and the issued
 access token are bound to the same key.
 
@@ -932,9 +934,9 @@ The access token MUST have a limited lifetime. The authorization server SHOULD i
 authorization for a specific operation. When the challenge contains a `cnf` claim, the access token is sender-constrained to
 the key identified by `cnf`, using DPoP {{!DPOP=RFC9449}} or mutual-TLS {{!MTLS=RFC8705}}
 ({{authorization-server-processing}}). Otherwise, the authorization server MAY sender-constrain the access token to
-a key that the client proves; only the client can then present it. A client that returns the access token to a
-party that relayed the challenge ({{challenge-relay}}) also returns its `token_type`. The client need not possess the
-binding key or generate DPoP proofs; that party presents the access token using the indicated token type.
+a key that the client proves; only the client can then present it. A client that returns the access token to the
+requester ({{challenge-relay}}) also returns its `token_type`. The client need not possess the binding key or
+generate DPoP proofs; the requester presents the access token using the indicated token type.
 
 # Access Token {#access-token}
 
@@ -961,8 +963,8 @@ granted authorization details.
 ## Token Presentation {#token-presentation}
 
 The client presents the access token to the protected resource together with the request for the challenged
-operation. If the challenge was relayed to the client, the party that sent the triggering request presents the access
-token instead ({{challenge-relay}}).
+operation. If the challenge was relayed to the client, the requester presents the access token instead
+({{challenge-relay}}).
 
 The client MUST NOT use the access token for a different transaction, different protected resource, or different
 requester context.
@@ -1064,7 +1066,7 @@ single-use semantics are required.
 
 A binding key protects the access token issued for a challenge. The `cnf` claim is part of the signed challenge, so a party that relays the challenge cannot remove or replace the binding key. A party that does not hold the binding key, such as an intermediate party that relays the challenge, cannot present the access token. If that party submits the challenge itself, the resulting access token is bound to the same key, so it cannot present that token either. The authorization server accepts a challenge only once, so such a party can at most prevent the transaction from completing.
 
-The strength of this protection depends on where the binding key comes from. If it is the key of a sender-constrained access token, a party that captured that token cannot substitute its own key. If it comes from a DPoP proof or a client certificate, it only shows that the sender of the triggering request holds the key. A party that obtained a bearer access token can then obtain a challenge with its own key as the binding key. Any requester context derived from that access token, such as an `act` claim ({{Section 4.1 of OAUTH-TOKEN-EXCHANGE}}), still identifies the original requester to the approving party. For this reason, {{establishing-binding-key}} restricts this source of binding keys when the challenge would contain such requester context.
+The strength of this protection depends on where the binding key comes from. If it is the key of a sender-constrained access token, a party that captured that token cannot substitute its own key. If it comes from a DPoP proof or a client certificate, it only shows that the requester holds the key. A party that obtained a bearer access token can then obtain a challenge with its own key as the binding key. Any requester context derived from that access token, such as an `act` claim ({{Section 4.1 of OAUTH-TOKEN-EXCHANGE}}), still identifies the original requester to the approving party. For this reason, {{establishing-binding-key}} restricts this source of binding keys when the challenge would contain such requester context.
 
 Key binding does not replace single use ({{protected-resource-validation}}), because the holder of the key can
 present the access token more than once.
@@ -1085,17 +1087,17 @@ in the challenge, for example using the `act` claim. The authorization server MU
 is present. This helps prevent an approval obtained for one client, user, or delegation context from being used
 to authorize a transaction initiated by another requester.
 
-A party that presents a challenge itself instead of relaying it ({{challenge-relay}}), such as one that obtained its
-access token by token exchange, does not approve the operation by presenting the challenge. The authorization server
-still determines the approving party, obtains any required approval, and does not issue an access token for an
-operation that is inconsistent with applicable delegation restrictions ({{authorization-server-processing}}).
+A requester that presents a challenge itself instead of relaying it ({{challenge-relay}}), such as one that obtained
+its access token by token exchange, does not approve the operation by presenting the challenge. The authorization
+server still determines the approving party, obtains any required approval, and does not issue an access token for
+an operation that is inconsistent with applicable delegation restrictions ({{authorization-server-processing}}).
 
 The client can inspect the challenge before presenting it to the authorization server. This is important because the
 challenge can contain sensitive information about the requested operation, user intent, protected resources, or
 organizational policy. Clients SHOULD allow the user to decline before disclosing the challenge to the authorization
-server when the challenge contains privacy-sensitive transaction details. When a party presents a challenge itself
-instead of relaying it to the client that it works for, that client and its user cannot decline before the challenge
-is disclosed.
+server when the challenge contains privacy-sensitive transaction details. When a requester presents a challenge
+itself instead of relaying it to the client that it works for, that client and its user cannot decline before the
+challenge is disclosed.
 
 Challenges and the access tokens issued in response to them can reveal sensitive information if logged or exposed
 to unintended parties. In particular, the granted authorization details carried by the access token can describe
