@@ -602,6 +602,13 @@ token. A requester that works for another client SHOULD relay the challenge to t
 user needs to be able to decline before the challenge is disclosed to the authorization server
 ({{security-considerations}}).
 
+A requester that relays the challenge can present a sender-constrained access token only if the challenge contains a
+`cnf` claim, which binds the access token to the requester's key ({{access-token-key-binding}}). The requester can
+provide that key by sending a DPoP proof with its request ({{establishing-binding-key}}). Without a `cnf` claim, an
+access token that the client obtains with a DPoP proof, as {{DEFERRED}} requires of a public client, is bound to the
+client's key, and the requester cannot present it. With a `cnf` claim, relay through such a client depends on
+resolving the binding conflict described in {{deferred-processing}}.
+
 Each party that relays the transaction authorization challenge MUST relay it without modifying it and MUST NOT
 replace it with a description of the requested operation that it generates. The client MUST treat any description
 supplied by such a party as advisory. Any authorization decision, user display, or disclosure decision MUST be based
@@ -939,8 +946,9 @@ authorization for a specific operation. When the challenge contains a `cnf` clai
 the key identified by `cnf`, using DPoP {{!DPOP=RFC9449}} or mutual-TLS {{!MTLS=RFC8705}}
 ({{authorization-server-processing}}). Otherwise, the authorization server MAY sender-constrain the access token to
 a key that the client proves; only the client can then present it. A client that returns the access token to the
-requester ({{challenge-relay}}) also returns its `token_type`. The client need not possess the binding key or
-generate DPoP proofs; the requester presents the access token using the indicated token type.
+requester ({{challenge-relay}}) also returns its `token_type`. The client need not possess the binding key, and does
+not generate DPoP proofs for the protected resource; the requester presents the access token using the indicated
+token type.
 
 # Access Token {#access-token}
 
