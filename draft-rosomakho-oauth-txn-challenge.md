@@ -591,6 +591,12 @@ itself. Such a party relays the challenge to that client using a deployment-spec
 the challenge to the authorization server and returns the issued access token, which the party presents to the
 protected resource. The requirements that {{token-presentation}} places on the client apply to that party.
 
+Whether a party relays the challenge depends on its relationship with the authorization server, not on the kind of
+software it is. A party that obtained its access token from that authorization server, for example by token exchange
+({{OAUTH-TOKEN-EXCHANGE}}), is a client of the authorization server and can present the challenge itself. It is then
+the client in this exchange: it holds the binding key, if any, and can use the same key to obtain and present the
+access token.
+
 Each party that relays the transaction authorization challenge MUST relay it without modifying it and MUST NOT
 replace it with a description of the requested operation that it generates. The client MUST treat any description
 supplied by such a party as advisory. Any authorization decision, user display, or disclosure decision MUST be based
