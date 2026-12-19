@@ -667,8 +667,10 @@ At a minimum, the authorization server MUST verify that:
   with a well-formed value, and the authorization server supports it ({{access-token-key-binding}}).
 
 When requester context, such as the `act` claim, is present in the challenge, the authorization server MUST consider that
-context when determining whether the challenged operation can be approved. The authorization server MUST NOT treat `cnf`
-as identifying or authenticating the requester.
+context when determining whether the challenged operation can be approved. The authorization server MUST NOT issue an
+access token if the challenged operation is inconsistent with applicable delegation restrictions, such as those of a
+delegation that the requester context describes. The authorization server MUST NOT treat `cnf` as identifying or
+authenticating the requester.
 
 The authorization server determines the approving party according to local policy. The approving party can be the subject
 associated with the original request, a different resource owner, an administrator, an organizational approval workflow,
@@ -1085,8 +1087,8 @@ to authorize a transaction initiated by another requester.
 
 A party that presents a challenge itself instead of relaying it ({{challenge-relay}}), such as one that obtained its
 access token by token exchange, does not approve the operation by presenting the challenge. The authorization server
-still determines the approving party, obtains any required approval, and considers the requester context in the
-challenge, including any limits of the delegation that it describes ({{authorization-server-processing}}).
+still determines the approving party, obtains any required approval, and does not issue an access token for an
+operation that is inconsistent with applicable delegation restrictions ({{authorization-server-processing}}).
 
 The client can inspect the challenge before presenting it to the authorization server. This is important because the
 challenge can contain sensitive information about the requested operation, user intent, protected resources, or
