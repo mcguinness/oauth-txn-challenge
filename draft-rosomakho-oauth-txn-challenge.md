@@ -612,9 +612,9 @@ example when one party delegates work to another. A party that relays the challe
 challenge unless it is itself acting as a protected resource for a distinct operation and generates a new signed
 transaction authorization challenge for that operation.
 
-The client returns the access token through the same parties. Each party that relays the access token MUST relay it
-without modification and MUST NOT use it for a different transaction, different protected resource, or different
-requester context.
+The client returns the access token to the party that sent the triggering request. The access token MAY be relayed
+through one or more intermediate parties. Each party that relays the access token MUST relay it without modification
+and MUST NOT use it for a different transaction, different protected resource, or different requester context.
 
 ## Client Processing
 
