@@ -835,18 +835,18 @@ polling request to the client's DPoP key; if it does not, the format and binding
 described in {{successful-access-token-response}}. The `txn` value correlates the challenge, the issued token, and
 any re-evaluation.
 
-If the `cnf` claim contains `jkt` and the client is the requester, the client holds that key. If it
-presents a DPoP proof with that key on the transaction authorization grant request, the `deferral_code` and the issued
-access token are bound to the same key.
+A client that holds the key identified by a `jkt` confirmation method in the `cnf` claim, as when the client is the
+requester, SHOULD use that key for any DPoP proof on the transaction authorization grant request and on polling
+requests. {{DEFERRED}} then binds the `deferral_code` and the access token to the key that the `cnf` claim
+identifies.
 
-> Editor's note: When the challenge contains a `cnf` claim and the client presents a DPoP proof on the transaction
-> authorization grant request, binding the access token to the key identified by `cnf` conflicts with {{DEFERRED}}
-> unless `cnf` contains `jkt` identifying the key used for that proof. {{DEFERRED}} requires the access token to be
-> bound to the client's DPoP key in both its sender-constraint requirements and its sender-constraining continuity
-> guarantee. The conflict arises, for example, when the challenge was relayed to a client that proves its own key
-> ({{challenge-relay}}) or when `cnf` contains `x5t#S256`. Resolving this requires {{DEFERRED}} to let the
-> originating grant define how the issued access token is bound, separately from the binding of the
-> `deferral_code`.
+> Editor's note: In any other case in which the challenge contains a `cnf` claim and the client presents a DPoP
+> proof on the transaction authorization grant request, binding the access token to the key identified by `cnf`
+> conflicts with {{DEFERRED}}, which requires the access token to be bound to the client's DPoP key in both its
+> sender-constraint requirements and its sender-constraining continuity guarantee. The conflict arises, for example,
+> when the challenge was relayed to a client that proves its own key ({{challenge-relay}}) or when `cnf` contains
+> `x5t#S256`. Resolving this requires {{DEFERRED}} to let the originating grant define how the issued access token is
+> bound, separately from the binding of the `deferral_code`.
 
 For example, the authorization server returns a deferred response, and the client then polls:
 
