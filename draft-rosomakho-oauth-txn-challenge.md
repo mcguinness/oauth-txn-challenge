@@ -593,11 +593,14 @@ deployment-specific protocol. The client presents the challenge to the authoriza
 access token, which the requester presents to the protected resource. The requirements that {{token-presentation}}
 places on the client apply to the requester.
 
-Whether a party relays the challenge depends on its relationship with the authorization server, not on the kind of
-software it is. A party that obtained its access token from that authorization server, for example by token exchange
-({{OAUTH-TOKEN-EXCHANGE}}), is a client of the authorization server and can present the challenge itself. It is then
-the client in this exchange: it holds the binding key, if any, and can use the same key to obtain and present the
-access token.
+Whether a requester relays the challenge depends on its relationship with the authorization server, not on the kind
+of software it is. A requester that is a client of the authorization server identified by the `aud` claim, for
+example because it obtained its access token there by token exchange ({{OAUTH-TOKEN-EXCHANGE}}), MAY present the
+challenge itself if that authorization server permits it to use the transaction authorization grant. It is then the
+client in this exchange: it holds the binding key, if any, and can use the same key to obtain and present the access
+token. A requester that works for another client SHOULD relay the challenge to that client when that client or its
+user needs to be able to decline before the challenge is disclosed to the authorization server
+({{security-considerations}}).
 
 Each party that relays the transaction authorization challenge MUST relay it without modifying it and MUST NOT
 replace it with a description of the requested operation that it generates. The client MUST treat any description
